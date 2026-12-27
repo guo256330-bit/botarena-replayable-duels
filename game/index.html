@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BotArena — replayable duels for autonomous bots</title>
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <div class="logo" aria-hidden="true"><span></span><span></span><span></span></div>
+    <div>
+      <h1>BotArena</h1>
+      <p>Sealed-bid delivery duels for autonomous bots — watch, replay, compare.</p>
+    </div>
+  </div>
+  <div class="rules-strip" title="Fixed rules">
+    30 orders × 2 legs (seats swapped) · start 24 capacity per leg · cost 3/unit ·
+    valid bid: above cost, at most ceiling · lowest wins · <b>Seat A wins ties</b>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button data-tab="arena" class="tab active">Arena · live duel</button>
+  <button data-tab="replay" class="tab">Replay</button>
+  <button data-tab="leaderboard" class="tab">Leaderboard</button>
+  <button data-tab="compare" class="tab">Version comparison</button>
+  <button data-tab="dev" class="tab">Developer</button>
+</nav>
+
+<main>
+  <!-- ARENA -->
+  <section id="panel-arena" class="panel active">
+    <div class="controls card">
+      <label>Bot A <select id="arena-a"></select></label>
+      <label>Bot B <select id="arena-b"></select></label>
+      <label>Seed <input id="arena-seed" type="text" value="20261227" size="10"></label>
+      <button id="arena-new" class="primary">New duel</button>
+      <span class="spacer"></span>
+      <button id="arena-back" title="Step back">◀ Step</button>
+      <button id="arena-play" class="primary">▶ Play</button>
+      <button id="arena-fwd" title="Step forward">Step ▶</button>
+      <button id="arena-end">Finish ⏭</button>
+    </div>
+    <div class="meta card" id="arena-meta"></div>
+    <div id="arena-stage"></div>
+    <div class="card logcard">
+      <h3>Duel log <span class="hint">click a row to jump there</span></h3>
+      <div class="logwrap"><table id="arena-log" class="log"></table></div>
+    </div>
+  </section>
+
+  <!-- REPLAY -->
+  <section id="panel-replay" class="panel">
+    <div class="controls card">
+      <label>Bot A <select id="replay-a"></select></label>
+      <label>Bot B <select id="replay-b"></select></label>
+      <label>Seed <input id="replay-seed" type="text" value="20261227" size="10"></label>
+      <button id="replay-load" class="primary">Open replay from seed</button>
+      <span class="spacer"></span>
+      <button id="replay-back">◀</button>
+      <input id="replay-range" type="range" min="0" max="60" value="0">
+      <button id="replay-fwd">▶</button>
+    </div>
+    <div class="meta card" id="replay-meta"></div>
+    <div id="replay-stage"></div>
+    <div class="card logcard">
+      <h3>Every order, and why it went the way it did</h3>
+      <div class="logwrap"><table id="replay-log" class="log"></table></div>
+    </div>
+  </section>
+
+  <!-- LEADERBOARD -->
+  <section id="panel-leaderboard" class="panel">
+    <div class="controls card">
+      <label>Seed base <input id="lb-seed" type="text" value="4200" size="8"></label>
+      <button id="lb-run" class="primary">Run round-robin</button>
+      <span class="hint">Every pair, both seat orders (return fixture on seed + 1000). Win 3 pts, draw 1 pt.</span>
+    </div>
+    <div id="lb-out"></div>
+  </section>
+
+  <!-- COMPARE -->
+  <section id="panel-compare" class="panel">
+    <div class="controls card">
+      <label>Versions <select id="cmp-pair"></select></label>
+      <label>Seed base <input id="cmp-seed" type="text" value="101" size="8"></label>
+      <button id="cmp-run" class="primary">Compare on identical tasks</button>
+      <span class="hint">Same 3 opponents, same 3 seeds, both legs — only the version changes.</span>
+    </div>
+    <div id="cmp-out"></div>
+  </section>
+
+  <!-- DEVELOPER -->
+  <section id="panel-dev" class="panel">
+    <div class="grid2">
+      <div class="card">
+        <h3>The bot interface</h3>
+        <p>A bot is a JavaScript object with a <code>bid(state)</code> function. It receives
+        exactly what it may see — the order and its <em>own</em> remaining capacity — and
+        returns an integer bid, or <code>null</code> to pass. It never sees the opponent's
+        capacity or the hidden bid.</p>
+        <pre class="code">export const myBot = {
+  id: 'my-bot',
+  name: 'My Bot',
+  blurb: 'What it tries to do.',
+  bid(state) {
+    // state = {
+    //   seed, leg (1|2), seat ('A'|'B'),
+    //   orderIndex, ordersLeft,
+    //   order: { size, ceiling, cost },
+    //   own:   { capacityLeft, score }
+    // }
+    const { size, ceiling, cost } = state.order;
+    if (state.own.capacityLeft &lt; size) return null; // pass
+    const bid = cost + 3;
+    return bid &lt;= ceiling ? bid : null;
+  },
+};</pre>
+        <h3>Add your bot</h3>
+        <ol class="steps">
+          <li>Write the object above in <code>game/src/bots.js</code> (or your own module).</li>
+          <li>Add it to the <code>BUILT_INS</code> array — it appears in every picker and the leaderboard.</li>
+          <li>Keep it deterministic: derive any randomness from <code>state.seed</code> (see Zufall-fix),
+          never from <code>Math.random()</code> or the clock, or replays will not reproduce.</li>
+          <li>Run <code>node tests/arena.test.mjs</code>, then compare it against the field.</li>
+        </ol>
+        <p class="hint">Validity is enforced by the engine, not the bot: a bid at or below cost,
+        above the ceiling, non-integer, or beyond remaining capacity simply loses the order,
+        and the replay says why.</p>
+      </div>
+      <div class="card">
+        <h3>Duel log · JSON export / import</h3>
+        <p>Export the current arena duel as a full JSON log (seed, orders, every bid,
+        winner, capacity and score after each order, totals, hash). Import one back to
+        replay it — the hash is verified on import.</p>
+        <div class="row">
+          <button id="dev-export" class="primary">Export current duel</button>
+          <button id="dev-download">Download .json</button>
+          <button id="dev-import">Import &amp; open replay</button>
+        </div>
+        <textarea id="dev-json" rows="16" spellcheck="false" placeholder="Duel log JSON appears here…"></textarea>
+        <p id="dev-msg" class="hint"></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  BotArena runs fully offline from its own files. Same seed + same bots = same duel log, every time.
+</footer>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

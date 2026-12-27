@@ -1,0 +1,6 @@
+[
+  { "name": "1-live-duel.jpg", "query": "?shot=live&seed=20261227" },
+  { "name": "2-replay.jpg", "query": "?shot=replay&seed=20261227" },
+  { "name": "3-leaderboard.jpg", "query": "?shot=leaderboard&seed=20261227" },
+  { "name": "4-version-compare.jpg", "query": "?shot=compare&seed=20261227" }
+]
